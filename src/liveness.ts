@@ -36,7 +36,7 @@ export interface LivenessSession {
   matchLevel: number | null;
   /** The KYC verification the face was matched against (re-verification only). */
   referenceEnrollmentId: string | null;
-  /** Earlier KYC verifications of yours with the same face (liveness checks only). */
+  /** Reserved — not populated at the moment (always null). */
   duplicateFaceEnrollmentIds: string[] | null;
   attempts: number;
   /** Billed checks of this session and their amount (USD, decimal string). */

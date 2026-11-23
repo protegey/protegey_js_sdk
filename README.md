@@ -86,6 +86,16 @@ const forCustomer = await protegey.kyc.listSessions({ externalUserId: "cust-9981
 await protegey.kyc.updateSession(sessionId, { status: "APPROVED", reviewNote: "Document checked by hand" }); // fires kyc.status_changed
 const { url: freshLink } = await protegey.kyc.resendSession(sessionId); // new 30-minute link
 
+// 3D liveness — a separate, paid product (KYC above is unaffected). Same pattern: start a session,
+// hand the hosted link (single-use, 30 minutes) to the person, then read the result.
+const check = await protegey.liveness.startSession({ externalUserId: "cust-9981" }); // selfie-only: is a real person there?
+const again = await protegey.liveness.startReverification({ externalUserId: "cust-9981" }); // same person as their KYC? (3D:3D)
+// -> { sessionId, url, ... }; a reverification of someone with no KYC face rejects with errorCode "NO_3D_ENROLLMENT"
+const liveness = await protegey.liveness.getSession(again.sessionId);
+// liveness.status: "PENDING" | "COMPLETED" | "EXPIRED"; liveness.livenessProven; liveness.matched (reverification only);
+// liveness.billableChecks / amount (USD) — billed per check where liveness was proven, matched or not
+await protegey.liveness.listSessions({ externalUserId: "cust-9981", mode: "REVERIFICATION" });
+
 // Business onboarding (KYB) — invite by email and/or phone (at least one)
 const invited = await protegey.kyb.inviteApplicant({ contactName: "Kofi Mensah", contactPhone: "+233200000000" });
 // Protegey only emails the link when contactEmail is set — send invited.applicationUrl yourself otherwise (SMS, WhatsApp, ...)
@@ -120,7 +130,8 @@ const behavioral = await protegey.behavioral.report({
 Every non-2xx response throws `ProtegeyApiError` with `status`, `message` (validation messages
 joined with ", "), `errorCode` and the raw `body`. `errorCode` is set for the account-gating 403s:
 `PARTNER_SUSPENDED` and `PARTNER_CONTRACT_REQUIRED` (both only block write calls; reads keep
-working). A duplicate `externalTransactionId` (transaction or cash deposit) is a 409.
+working), and for `NO_3D_ENROLLMENT` (a 400: 3D liveness reverification of someone with no KYC
+face on record — export `NO_3D_ENROLLMENT` to compare against). A duplicate `externalTransactionId` (transaction or cash deposit) is a 409.
 
 ## Sandbox vs live
 
