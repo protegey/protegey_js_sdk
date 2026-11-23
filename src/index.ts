@@ -4,6 +4,7 @@ import { TransactionsModule } from './transactions.js';
 import { CashDepositsModule } from './cash-deposits.js';
 import { AlertsModule } from './alerts.js';
 import { KycModule } from './kyc.js';
+import { LivenessModule } from './liveness.js';
 import { KybModule } from './kyb.js';
 import { BehavioralModule } from './behavioral.js';
 import { SanctionsModule } from './sanctions.js';
@@ -34,6 +35,8 @@ export class Protegey {
   readonly cashDeposits: CashDepositsModule;
   readonly alerts: AlertsModule;
   readonly kyc: KycModule;
+  /** 3D liveness and re-verification — a separate, paid product (KYC is unaffected). */
+  readonly liveness: LivenessModule;
   readonly kyb: KybModule;
   readonly behavioral: BehavioralModule;
   readonly sanctions: SanctionsModule;
@@ -46,6 +49,7 @@ export class Protegey {
     this.cashDeposits = new CashDepositsModule(http);
     this.alerts = new AlertsModule(http);
     this.kyc = new KycModule(http);
+    this.liveness = new LivenessModule(http);
     this.kyb = new KybModule(http);
     this.behavioral = new BehavioralModule(http);
     this.sanctions = new SanctionsModule(http);
@@ -54,6 +58,8 @@ export class Protegey {
 }
 
 export { ProtegeyApiError } from './client.js';
+export { LivenessModule, NO_3D_ENROLLMENT } from './liveness.js';
+export type { LivenessMode, LivenessStatus, LivenessSession, StartLivenessSessionResult, ListLivenessSessionsQuery } from './liveness.js';
 export {
   verifyWebhookSignature,
   constructWebhookEvent,
