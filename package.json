@@ -1,6 +1,6 @@
 {
   "name": "@protegey/sdk",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Official Protegey SDK for JavaScript/TypeScript — the full partner API (device intelligence, transactions, alerts, KYC, KYB, sanctions, shared signals, behavioral, webhooks) from Node.js, the browser, React, Angular and React Native.",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -44,6 +44,6 @@
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "https://github.com/protegey/protegey-sdk-js"
+    "url": "https://github.com/protegey/protegey_js_sdk"
   }
 }

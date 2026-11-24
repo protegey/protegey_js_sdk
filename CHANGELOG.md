@@ -1,3 +1,9 @@
+## 0.9.0
+
+**Renamed fields (KYC decision)** — the API renamed these wire fields; update any code reading them.
+- `KycDecision.documentChecks` replaces the previous document-check field, with keys `mrz`, `nfc`, `barcode`, `portrait`, `printedText`, `securityFeatures`, `templateMatched`.
+- `KycDecision.riskFactors`: the age, document-scan and presentation-attack keys are now `ageBand`, `documentScanStatus` and `presentationAttackStatus` (`matchLevel`, `platform`, `deviceModel`, `rootedDevice`, `emulator` unchanged).
+
 ## 0.8.0
 
 Brings the SDK in line with the November 2026 partner API.
@@ -45,7 +51,7 @@ Brings the SDK in line with the current partner API (all 23 endpoints). Contains
 - `KycSessionStatus` (the `kyc.getSession()` response) gains `fullName`, `documentType`, `country`, `livenessScore`, `faceMatchScore`, `documentPhoto`, `documentBackPhoto`, `selfiePhoto`, `documentFaceCrop` — these were already returned by the backend but missing from the type. Also corrected its doc comment: this is the GET-response shape, not the same shape as the outbound `kyc.status_changed` webhook payload (the webhook's payload is narrower and has no top-level `outcome`).
 - `ReportTransactionInput.segment` is now typed against the new exported `CustomerSegment` union (`'KYC1' | 'KYC2' | 'AGENT' | 'SUPER_AGENT' | 'MERCHANT' | 'CORPORATE'`) instead of a loose `string`.
 - `DeviceAttributes` gains `manufacturer`, `totalStorageMb`, `freeStorageMb`, `batteryLevel`, `isCharging`, `isVpnActive` — all optional. The browser fingerprint path still doesn't populate these (no browser API backs them reliably), but native/React Native callers can now fill them in from platform device-info APIs.
-- Fixed a stale doc comment pointing at a nonexistent `protegey-backend/src/provider/...` path — corrected to `protegey-backend/src/device-intelligence/dto/device-attributes.dto.ts`.
+- Fixed a stale doc comment on `DeviceAttributes`.
 
 ## 0.5.0
 

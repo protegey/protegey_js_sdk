@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { KycModule } from '../src/kyc.js';
 
-function buildHttp(postResponse: unknown = { sessionId: 'sess_1', url: 'https://verify.provider.me/session/1' }, getResponse: unknown = {}) {
+function buildHttp(postResponse: unknown = { sessionId: 'sess_1', url: 'https://capture.example.test/session/1' }, getResponse: unknown = {}) {
   return { post: vi.fn(async () => postResponse), get: vi.fn(async () => getResponse) };
 }
 
@@ -16,12 +16,12 @@ describe('KycModule.startSession', () => {
   });
 
   it('returns the sessionId and hosted verification url', async () => {
-    const http = buildHttp({ sessionId: 'sess_abc', url: 'https://verify.provider.me/session/abc' });
+    const http = buildHttp({ sessionId: 'sess_abc', url: 'https://capture.example.test/session/abc' });
     const kyc = new KycModule(http as never);
 
     const result = await kyc.startSession({ externalUserId: 'cust-1' });
 
-    expect(result).toEqual({ sessionId: 'sess_abc', url: 'https://verify.provider.me/session/abc' });
+    expect(result).toEqual({ sessionId: 'sess_abc', url: 'https://capture.example.test/session/abc' });
   });
 });
 

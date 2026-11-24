@@ -89,7 +89,7 @@ const { url: freshLink } = await protegey.kyc.resendSession(sessionId); // new 3
 // 3D liveness — a separate, paid product (KYC above is unaffected). Same pattern: start a session,
 // hand the hosted link (single-use, 30 minutes) to the person, then read the result.
 const check = await protegey.liveness.startSession({ externalUserId: "cust-9981" }); // selfie-only: is a real person there?
-const again = await protegey.liveness.startReverification({ externalUserId: "cust-9981" }); // same person as their KYC? (3D:3D)
+const again = await protegey.liveness.startReverification({ externalUserId: "cust-9981" }); // same person as their KYC? (face match)
 // -> { sessionId, url, ... }; a reverification of someone with no KYC face rejects with errorCode "NO_3D_ENROLLMENT"
 const liveness = await protegey.liveness.getSession(again.sessionId);
 // liveness.status: "PENDING" | "COMPLETED" | "EXPIRED"; liveness.livenessProven; liveness.matched (reverification only);

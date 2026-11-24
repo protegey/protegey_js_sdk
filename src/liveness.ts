@@ -4,7 +4,7 @@ import type { Paginated } from './types.js';
 /** `errorCode` of a re-verification requested for someone with no 3D record from KYC. */
 export const NO_3D_ENROLLMENT = 'NO_3D_ENROLLMENT';
 
-/** `LIVENESS`: a selfie-only 3D liveness check. `REVERIFICATION`: a 3D liveness check, then a 3D:3D
+/** `LIVENESS`: a selfie-only 3D liveness check. `REVERIFICATION`: a 3D liveness check, then a face
  * match against the face enrolled during the person's KYC verification. */
 export type LivenessMode = 'LIVENESS' | 'REVERIFICATION';
 
@@ -30,9 +30,9 @@ export interface LivenessSession {
   externalUserId: string | null;
   /** Null until a scan was evaluated. True: a real, live person was in front of the camera. */
   livenessProven: boolean | null;
-  /** Re-verification only: same person as their KYC verification (3D:3D match). */
+  /** Re-verification only: same person as their KYC verification (face match). */
   matched: boolean | null;
-  /** Re-verification only: 0 = different person, 15 = same person. */
+  /** Re-verification only: higher means a stronger match; 0 means a different person. */
   matchLevel: number | null;
   /** The KYC verification the face was matched against (re-verification only). */
   referenceEnrollmentId: string | null;

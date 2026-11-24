@@ -29,8 +29,7 @@ export interface Paginated<T> {
 // ─── Device intelligence ─────────────────────────────────────────────────────────────────────────
 
 /** Mirrors the backend's DeviceAttributesDto — a closed, all-optional list (unknown keys are
- * silently stripped server-side). Keep in sync with
- * protegey-backend/src/device-intelligence/dto/device-attributes.dto.ts. */
+ * silently stripped server-side). */
 export interface DeviceAttributes {
   platform?: string;
   osVersion?: string;
@@ -548,12 +547,14 @@ export interface KycDecision {
   /** 0–100, null when the flow has no face match. */
   matchScore: number | null;
   matchLevel: number | null;
-  /** livenessProven, matchLevel, ageGroup, idScanStatusEnum, spoofStatusEnum, platform, deviceModel. */
+  /** livenessProven, matchLevel, ageBand, documentScanStatus, presentationAttackStatus, platform,
+   * deviceModel, rootedDevice, emulator. */
   riskFactors: Record<string, unknown>;
   /** Every other OCR'd document field (dateOfBirth, sex, placeOfBirth, …) — varies by document. */
   documentFields: Record<string, string>;
-  /** Document authenticity/quality checks (MRZ/NFC/barcode status, …). */
-  idScanChecks: Record<string, unknown> | null;
+  /** Document authenticity/quality checks: mrz, nfc, barcode, portrait, printedText,
+   * securityFeatures, templateMatched. */
+  documentChecks: Record<string, unknown> | null;
   /** Sandbox only: the scenario that produced this result (e.g. "sandbox_approve"). Absent in live. */
   sandboxScenario?: string;
   /** Sanctions/PEP matches on the verified name — absent when screening didn't run. */
