@@ -42,10 +42,11 @@ describe('every partner-api endpoint maps to the right method + path + payload',
   });
 
   it('kyc.resendSession POSTs with no body', async () => {
-    const { protegey, lastCall } = setup({ sessionId: 's1', url: 'https://capture/x' });
+    const { protegey, lastCall } = setup({ sessionId: 's1', url: 'https://capture/x', expiresAt: '2026-11-27T10:00:00.000Z' });
     const result = await protegey.kyc.resendSession('s1');
     expect(lastCall()).toEqual({ url: `${BASE}/partner-api/kyc/sessions/s1/resend`, method: 'POST', body: undefined });
     expect(result.url).toBe('https://capture/x');
+    expect(result.expiresAt).toBe('2026-11-27T10:00:00.000Z');
   });
 
   it('kyb.listApplicants passes status/stage/search through', async () => {
@@ -101,6 +102,33 @@ describe('every partner-api endpoint maps to the right method + path + payload',
       body: { decision: 'REQUEST_MORE_INFO', note: 'Upload your licence' },
     });
     expect(result.applicationUrl).toBe('https://portal/y');
+  });
+
+  it('kyb.requestKycVerification POSTs to kyc-sessions (empty body by default)', async () => {
+    const { protegey, lastCall } = setup({
+      sessionId: 's1',
+      kybClientId: 'c1',
+      url: 'https://capture/k',
+      expiresAt: '2026-12-03T10:00:00.000Z',
+      emailedTo: 'jane@example.com',
+    });
+    const result = await protegey.kyb.requestKycVerification('c1', { fullName: 'Jane Sample', email: 'jane@example.com' });
+    expect(lastCall()).toEqual({
+      url: `${BASE}/partner-api/kyb/applicants/c1/kyc-sessions`,
+      method: 'POST',
+      body: { fullName: 'Jane Sample', email: 'jane@example.com' },
+    });
+    expect(result.emailedTo).toBe('jane@example.com');
+
+    await protegey.kyb.requestKycVerification('c1');
+    expect(lastCall()).toEqual({ url: `${BASE}/partner-api/kyb/applicants/c1/kyc-sessions`, method: 'POST', body: {} });
+  });
+
+  it('kyb.listKycVerifications GETs kyc-sessions', async () => {
+    const { protegey, lastCall } = setup({ data: [{ sessionId: 's1', status: 'APPROVED', nameMatch: 'MATCH' }] });
+    const result = await protegey.kyb.listKycVerifications('c/1');
+    expect(lastCall()).toEqual({ url: `${BASE}/partner-api/kyb/applicants/c%2F1/kyc-sessions`, method: 'GET', body: undefined });
+    expect(result.data[0].nameMatch).toBe('MATCH');
   });
 
   it('transactions.list passes filters as a query string', async () => {

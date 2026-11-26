@@ -1,3 +1,19 @@
+## 0.10.0
+
+**KYB identity checks (new)**
+- `kyb.requestKycVerification(clientId, input?)` (POST `/partner-api/kyb/applicants/{clientId}/kyc-sessions`): asks the person behind a submitted application to verify their identity — a regular KYC session linked to the applicant. Body all optional: `fullName`, `email`, `phone`, `externalUserId`. Returns `{ sessionId, kybClientId, url, expiresAt, emailedTo }`; the link is emailed only when `email` is given (`emailedTo` is `null` otherwise). 400 when the applicant hasn't submitted yet, 404 for an unknown applicant.
+- `kyb.listKycVerifications(clientId)` (GET, same path) → `{ data: KybKycVerification[] }`, newest first; `getApplicant()` also carries `kycVerifications`. Each check has `expectedName`, `documentFullName` and `nameMatch` (`MATCH` | `MISMATCH` | `null`).
+- New types: `RequestKybKycVerificationInput`, `RequestKybKycVerificationResult`, `KybKycVerification`, `KybNameMatch`.
+
+**KYC**
+- `kybClientId` (string | null) on `listSessions()` rows, `getSession()` and `updateSession()`; `kybNameMatch` on `getSession()`; `decision.documentFullName`.
+- `kyc.status_changed` webhook: `kybClientId` and `kybNameMatch`.
+- `startSession()` / `resendSession()` return `expiresAt`. The capture-link lifetime is no longer a fixed 30 minutes: it is set in the portal's KYC settings (30 min, 1 h, 24 h, 3 days or 7 days), 24 h by default; a KYB-linked check always gets at least 7 days. 3D liveness links are unchanged (30 minutes).
+
+**GPS location**
+- Optional `location` (`GpsLocationInput`: `latitude`, `longitude`, `accuracyMeters?`, `capturedAt?`, `isMocked?`) on `transactions.report()` and `device.identify()` — a fix your app already has; the SDK never reads the device location itself.
+- `location` (`TransactionLocation | null`, position rounded to ~100 m, plus `gpsIpDistanceKm`, `impliedTravelSpeedKmh`, `isNewGpsArea`) on the `transactions.report()` result and `transactions.get()`.
+
 ## 0.9.0
 
 **Renamed fields (KYC decision)** — the API renamed these wire fields; update any code reading them.

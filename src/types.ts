@@ -87,6 +87,41 @@ export interface IdentifyInput {
    * your own ids collision-proof (a UUID is safest). A duplicate is not an error: the original
    * event is kept, but the response is still freshly scored. */
   eventId?: string;
+  /** GPS position of the device, if your app already has it — the SDK never reads it itself. A
+   * transaction of the same customer within ~15 min reuses it. */
+  location?: GpsLocationInput;
+}
+
+/** A GPS fix your app already obtained from the OS (the SDK never reads the device location
+ * itself). Feeds the GPS rule fields: mock location, GPS/IP distance, impossible travel, new area. */
+export interface GpsLocationInput {
+  /** Degrees, -90 to 90. */
+  latitude: number;
+  /** Degrees, -180 to 180. */
+  longitude: number;
+  /** Accuracy radius reported by the OS, in meters (≥ 0). */
+  accuracyMeters?: number;
+  /** ISO-8601 — when the OS took this position (a cached position can be minutes old). */
+  capturedAt?: string;
+  /** The OS reports a mock-location provider (Android). Defaults to false. */
+  isMocked?: boolean;
+}
+
+/** The GPS fix a transaction was scored with. Position rounded to ~100 m. */
+export interface TransactionLocation {
+  /** Null once cleared after 12 months. */
+  latitude: number | null;
+  /** Null once cleared after 12 months. */
+  longitude: number | null;
+  accuracyMeters: number | null;
+  /** The device reported a fake-GPS (mock location) provider. */
+  isMocked: boolean;
+  /** Distance between the GPS fix and the IP address position. */
+  gpsIpDistanceKm: number | null;
+  /** Speed needed to reach this fix from the customer's previous one. */
+  impliedTravelSpeedKmh: number | null;
+  /** No GPS-located transaction of this customer within 50 km over the last 90 days. */
+  isNewGpsArea: boolean | null;
 }
 
 export interface IdentifyResult {
@@ -163,6 +198,9 @@ export interface ReportTransactionInput {
    * Studio rule flag a withdrawal/transfer that drains most of the balance (a classic mule-
    * account/account-drain signal). Only meaningful for a DEBIT. Omit if unknown. */
   accountBalanceBefore?: number;
+  /** GPS position of the customer's device, if your app has it. Omit to reuse the one sent with
+   * this customer's last device event (~15 min). */
+  location?: GpsLocationInput;
 }
 
 export interface ReportTransactionResult {
@@ -174,6 +212,9 @@ export interface ReportTransactionResult {
    * HARD_CHALLENGE, a single device-signal alert (ruleCode `DEVICE-SIGNAL-001`) is returned
    * instead — that one also carries the AlertWithContext fields. */
   alerts: Array<Alert | AlertWithContext>;
+  /** The GPS fix this transaction was scored with (sent with it, or reused from a recent device
+   * event). Null without a fix. */
+  location: TransactionLocation | null;
 }
 
 export interface ListTransactionsQuery extends PaginationQuery {
@@ -224,6 +265,8 @@ export interface TransactionDetail {
   createdAt: string;
   /** At most 50. */
   alerts: TransactionAlertSummary[];
+  /** Same as on `report()`'s result. */
+  location: TransactionLocation | null;
 }
 
 // ─── Cash deposits ───────────────────────────────────────────────────────────────────────────────
@@ -492,8 +535,11 @@ export interface StartKycSessionInput {
 export interface StartKycSessionResult {
   sessionId: string;
   /** Hosted verification link — send it to your user however you like (SMS, email, in-app).
-   * Single-use, valid for 30 minutes. */
+   * Single-use. */
   url: string;
+  /** ISO-8601 — when the link stops working: your capture-link lifetime setting in the portal's
+   * KYC settings (30 min, 1 h, 24 h, 3 days or 7 days), 24 h by default. */
+  expiresAt: string;
 }
 
 export interface ListKycSessionsQuery extends PaginationQuery {
@@ -516,6 +562,9 @@ export interface KycSessionSummary {
   documentType: string | null;
   country: string | null;
   createdAt: string;
+  /** The KYB applicant this check was requested for (`kyb.requestKycVerification()`); null for a
+   * plain KYC session. */
+  kybClientId: string | null;
   /** Valid 1 hour, re-issued on every call — see KycSessionImages. */
   images: KycSessionImages;
 }
@@ -552,6 +601,8 @@ export interface KycDecision {
   riskFactors: Record<string, unknown>;
   /** Every other OCR'd document field (dateOfBirth, sex, placeOfBirth, …) — varies by document. */
   documentFields: Record<string, string>;
+  /** Name read on the ID document (kept even when you set `fullName` yourself). */
+  documentFullName?: string | null;
   /** Document authenticity/quality checks: mrz, nfc, barcode, portrait, printedText,
    * securityFeatures, templateMatched. */
   documentChecks: Record<string, unknown> | null;
@@ -575,6 +626,10 @@ export interface KycSessionStatus {
   recommendation: KycRecommendation;
   /** Null before a result exists. */
   decision: KycDecision | null;
+  /** The KYB applicant this check was requested for; null for a plain KYC session. */
+  kybClientId: string | null;
+  /** KYB-linked session only — see KybNameMatch. Null for a plain session or before a result. */
+  kybNameMatch: KybNameMatch;
   fullName: string | null;
   documentType: string | null;
   country: string | null;
@@ -627,6 +682,7 @@ export interface UpdateKycSessionResult {
   outcome: KycOutcome;
   recommendation: KycRecommendation;
   decision: KycDecision | null;
+  kybClientId: string | null;
 }
 
 // ─── KYB ─────────────────────────────────────────────────────────────────────────────────────────
@@ -798,6 +854,61 @@ export interface KybApplicantRecord {
 export interface KybApplicant extends KybApplicantRecord {
   /** Null when no application is on file (list only — `getApplicant()` returns 404 instead). */
   submission: KybSubmission | null;
+  /** `getApplicant()` only: the identity checks requested for this applicant, newest first
+   * (empty when none). */
+  kycVerifications?: KybKycVerification[];
+}
+
+/** Name read on the ID document vs the name the KYB declared (order, case and accents ignored;
+ * extra middle names tolerated). Null before a result. */
+export type KybNameMatch = 'MATCH' | 'MISMATCH' | null;
+
+/** Body of `kyb.requestKycVerification()` — every field optional. */
+export interface RequestKybKycVerificationInput {
+  /** The person asked to verify, compared with the name on their ID document (`nameMatch`).
+   * Defaults to the applicant's contact name — set it to check e.g. a director instead. Max 255. */
+  fullName?: string;
+  /** Protegey emails the link (branded with your name and colors) only when this is set —
+   * otherwise deliver the returned `url` yourself. */
+  email?: string;
+  /** Defaults to the applicant's contact phone. Max 64. */
+  phone?: string;
+  /** Your own id for this person, echoed back on the KYC session and its webhooks. Max 255. */
+  externalUserId?: string;
+}
+
+export interface RequestKybKycVerificationResult {
+  /** A regular KYC session id — results arrive on `kyc.status_changed` (with `kybClientId`). */
+  sessionId: string;
+  kybClientId: string;
+  /** Single-use verification link for the person. */
+  url: string;
+  /** ISO-8601 — your capture-link lifetime setting, never less than 7 days for a KYB-linked check. */
+  expiresAt: string;
+  /** Where Protegey emailed the link — null when no `email` was given. */
+  emailedTo: string | null;
+}
+
+/** One identity check requested for a KYB applicant. */
+export interface KybKycVerification {
+  /** Pass it to `kyc.getSession()` for images and full detail. */
+  sessionId: string;
+  status: KycStatus;
+  outcome: KycOutcome;
+  recommendation: KycRecommendation;
+  /** Name of the person asked to verify (default: the applicant contact name). */
+  expectedName: string | null;
+  /** Name read on their ID document (null before a result). */
+  documentFullName: string | null;
+  nameMatch: KybNameMatch;
+  /** 0–100 (100 = liveness proven). */
+  livenessScore: number | null;
+  /** Face-to-document similarity 0–100. */
+  faceMatchScore: number | null;
+  /** false when requested with a sandbox key. */
+  livemode: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface ListKybApplicantsQuery extends PaginationQuery {
@@ -993,6 +1104,9 @@ export interface KycStatusChangedEvent {
   /** The same `sessionId` `startSession()` returned — pass it to `kyc.getSession()`. */
   sessionId: string;
   decision: KycDecision | null;
+  /** Set when the session was requested for a KYB applicant; null otherwise. */
+  kybClientId: string | null;
+  kybNameMatch: KybNameMatch;
 }
 
 export interface KybStatusChangedEvent {

@@ -35,7 +35,8 @@ export class KycModule {
   constructor(private readonly http: ProtegeyHttpClient) {}
 
   /** Starts an identity verification session for one of your end users and returns the hosted
-   * capture link (single-use, valid 30 minutes). Sandbox keys are limited to 10 sessions/day. */
+   * capture link (single-use) and its `expiresAt` — the lifetime is your KYC settings' capture-link
+   * setting in the portal, 24 h by default. Sandbox keys are limited to 10 sessions/day. */
   async startSession(input: StartKycSessionInput): Promise<StartKycSessionResult> {
     return this.http.post<StartKycSessionResult>('/partner-api/kyc/sessions', input);
   }
@@ -66,7 +67,8 @@ export class KycModule {
     return this.http.patch<UpdateKycSessionResult>(sessionPath(sessionId), input);
   }
 
-  /** Issues a fresh 30-minute capture link for an existing session (status becomes RESUBMITTED).
+  /** Issues a fresh capture link (same lifetime setting, see `expiresAt`) for an existing session
+   * (status becomes RESUBMITTED).
    * Doesn't count against the sandbox quota. */
   async resendSession(sessionId: string): Promise<StartKycSessionResult> {
     return this.http.post<StartKycSessionResult>(`${sessionPath(sessionId)}/resend`);

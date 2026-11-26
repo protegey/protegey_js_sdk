@@ -5,9 +5,12 @@ import type {
   InviteKybApplicantInput,
   InviteKybApplicantResult,
   KybApplicant,
+  KybKycVerification,
   KybScreeningResult,
   ListKybApplicantsQuery,
   Paginated,
+  RequestKybKycVerificationInput,
+  RequestKybKycVerificationResult,
   ResendKybInvitationResult,
 } from './types.js';
 
@@ -50,5 +53,23 @@ export class KybModule {
    * application. Fires `kyb.status_changed`. */
   async decide(clientId: string, input: DecideKybApplicantInput): Promise<DecideKybApplicantResult> {
     return this.http.patch<DecideKybApplicantResult>(`${applicantPath(clientId)}/decide`, input);
+  }
+
+  /** Asks the person behind a submitted application (by default its contact) to verify their
+   * identity — a regular KYC session linked to the applicant, billed as one. Protegey emails the
+   * link only when `email` is set; otherwise deliver the returned `url` yourself. The name read on
+   * the ID document is compared with `fullName` (`nameMatch`). Callable any number of times;
+   * results arrive on `kyc.status_changed` (with `kybClientId`). 400 when the applicant hasn't
+   * submitted their application yet. */
+  async requestKycVerification(
+    clientId: string,
+    input: RequestKybKycVerificationInput = {},
+  ): Promise<RequestKybKycVerificationResult> {
+    return this.http.post<RequestKybKycVerificationResult>(`${applicantPath(clientId)}/kyc-sessions`, input);
+  }
+
+  /** Every identity check requested for an applicant, newest first. */
+  async listKycVerifications(clientId: string): Promise<{ data: KybKycVerification[] }> {
+    return this.http.get<{ data: KybKycVerification[] }>(`${applicantPath(clientId)}/kyc-sessions`);
   }
 }

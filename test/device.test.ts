@@ -52,6 +52,16 @@ describe('DeviceModule.identify', () => {
     expect(http.post).toHaveBeenCalledWith('/partner-api/device-events', expect.objectContaining({ phoneNumber: '+22890000001' }));
   });
 
+  it('passes a GPS location through untouched', async () => {
+    const http = buildHttp();
+    const device = new DeviceModule(http as never);
+
+    const location = { latitude: 5.3599, longitude: -4.0083, accuracyMeters: 25, isMocked: false };
+    await device.identify({ visitorId: 'v1', location });
+
+    expect(http.post).toHaveBeenCalledWith('/partner-api/device-events', expect.objectContaining({ location }));
+  });
+
   it('generates a random eventId when none is given', async () => {
     const http = buildHttp();
     const device = new DeviceModule(http as never);

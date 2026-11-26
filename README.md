@@ -44,7 +44,9 @@ const result = await protegey.transactions.report({
   transactionType: "cashout",
   isCash: true,
   visitorId, // fold the same device signal into this transaction's decision
+  location: { latitude: 5.3599, longitude: -4.0083, accuracyMeters: 25 }, // optional GPS fix your app already has
 });
+// result.location: the GPS fix it was scored with (rounded to ~100 m, plus gpsIpDistanceKm, isNewGpsArea, ...) or null
 // result.decision: "CLEAR" | "REVIEW" | "BLOCKED"; result.alerts: the alerts it raised
 const page = await protegey.transactions.list({ decision: "BLOCKED", page: 1, limit: 20 });
 const tx = await protegey.transactions.get("tx-00234"); // Protegey id or your own externalTransactionId
@@ -72,10 +74,12 @@ const { case: createdCase } = await protegey.alerts.convertToCase(open.data[0].i
 await protegey.alerts.flagTransaction(result.transactionId); // Protegey transaction uuid, not your external id
 
 // Identity verification (KYC) — the SDK starts the session and hands back the hosted link
-const { sessionId, url: verificationUrl } = await protegey.kyc.startSession({
+const { sessionId, url: verificationUrl, expiresAt } = await protegey.kyc.startSession({
   externalUserId: "cust-9981",
   phone: "+22890000001", // optional, as is `email`
 });
+// expiresAt: when the link stops working — your capture-link lifetime in the portal's KYC settings
+// (30 min, 1 h, 24 h, 3 days or 7 days), 24 h by default.
 const current = await protegey.kyc.getSession(sessionId); // status, outcome, recommendation, decision, photos
 // current.status is the final decision; current.recommendation is Protegey's own verdict (APPROVE | REVIEW | REJECT | null),
 // unchanged by a manual override.
@@ -84,7 +88,7 @@ const current = await protegey.kyc.getSession(sessionId); // status, outcome, re
 await protegey.kyc.listSessions({ status: "IN_REVIEW" });
 const forCustomer = await protegey.kyc.listSessions({ externalUserId: "cust-9981" }); // exact match; rows carry recommendation + images
 await protegey.kyc.updateSession(sessionId, { status: "APPROVED", reviewNote: "Document checked by hand" }); // fires kyc.status_changed
-const { url: freshLink } = await protegey.kyc.resendSession(sessionId); // new 30-minute link
+const { url: freshLink } = await protegey.kyc.resendSession(sessionId); // new link, new expiresAt
 
 // 3D liveness — a separate, paid product (KYC above is unaffected). Same pattern: start a session,
 // hand the hosted link (single-use, 30 minutes) to the person, then read the result.
@@ -104,6 +108,9 @@ const screening = await protegey.kyb.screenApplicant(invited.id); // sanctions/P
 await protegey.kyb.decide(invited.id, { decision: "REQUEST_MORE_INFO", note: "Please upload your licence" });
 // -> { ..., status: "MORE_INFO_REQUIRED", applicationUrl } (applicationUrl only for REQUEST_MORE_INFO)
 await protegey.kyb.resendInvitation(invited.id); // -> the submission + a fresh applicationUrl
+const idCheck = await protegey.kyb.requestKycVerification(invited.id, { fullName: "Kofi Mensah", email: "kofi@example.com" });
+// -> { sessionId, kybClientId, url, expiresAt, emailedTo } — see "KYB identity check" below
+const { data: checks } = await protegey.kyb.listKycVerifications(invited.id); // also on getApplicant(): kycVerifications
 
 // Sanctions / PEP screening of a single name
 const hit = await protegey.sanctions.screen({ name: "John Doe", type: "person" }); // type is lowercase
@@ -124,6 +131,24 @@ const behavioral = await protegey.behavioral.report({
 // behavioral.status === "LEARNING" for the first few sessions of any given customer — expected, not an error.
 // Once scored: behavioral.stepUpRecommended tells you whether to challenge this user yourself (OTP, biometric, ...).
 ```
+
+## KYB identity check
+
+Once a business has submitted its application, `kyb.requestKycVerification(clientId, input?)`
+asks the person behind it — the applicant's contact by default, or e.g. a director via
+`fullName` — to verify their identity. It is a regular KYC session (billed as one) linked to the
+applicant; call it as many times as you need, one session per call.
+
+- Protegey emails the link **only when you pass `email`** (`emailedTo` echoes it, else `null`) —
+  otherwise deliver the returned `url` yourself.
+- The link lasts your capture-link lifetime setting, and never less than 7 days for a KYB-linked
+  check (`expiresAt`).
+- The name read on the ID document is compared with `fullName` (default: the contact name):
+  `nameMatch` is `MATCH` / `MISMATCH` (order, case and accents ignored; extra middle names
+  tolerated), `null` before a result.
+- Results arrive on `kyc.status_changed` with `kybClientId` and `kybNameMatch`; read them with
+  `kyb.listKycVerifications()`, `getApplicant().kycVerifications` or `kyc.getSession()`.
+- 400 if the applicant hasn't submitted their application yet; 404 for an unknown `clientId`.
 
 ## Errors
 
@@ -205,14 +230,14 @@ await protegey.device.identify({ visitorId: myStoredDeviceId, externalCustomerId
 
 ## What's in v0.8
 
-The full partner API (all 26 endpoints):
+The full partner API (all 28 endpoints):
 
 - `protegey.device.identify()` — device/session intelligence.
 - `protegey.transactions.report()` / `.list()` / `.get()` — transaction monitoring.
 - `protegey.cashDeposits.record()` / `.list()` / `.get()` — cash deposits.
 - `protegey.alerts.list()` / `.get()` / `.update()` / `.flagTransaction()` / `.convertToCase()` — alert triage.
 - `protegey.kyc.startSession()` / `.listSessions()` / `.getSession()` / `.updateSession()` / `.resendSession()` — identity verification.
-- `protegey.kyb.inviteApplicant()` / `.listApplicants()` / `.getApplicant()` / `.resendInvitation()` / `.screenApplicant()` / `.decide()` — business onboarding.
+- `protegey.kyb.inviteApplicant()` / `.listApplicants()` / `.getApplicant()` / `.resendInvitation()` / `.screenApplicant()` / `.decide()` / `.requestKycVerification()` / `.listKycVerifications()` — business onboarding.
 - `protegey.sanctions.screen()` — sanctions/PEP name screening.
 - `protegey.sharedSignals.check()` — cross-partner shared fraud signal network.
 - `protegey.behavioral.report()` — behavioral biometrics (keystroke/touch/navigation/session).

@@ -54,4 +54,24 @@ describe('TransactionsModule.report', () => {
       expect.objectContaining({ visitorId: 'v1', deviceAttributes: { isRooted: true } }),
     );
   });
+
+  it('passes a GPS location through and returns the scored location', async () => {
+    const scored = {
+      latitude: 5.36,
+      longitude: -4.008,
+      accuracyMeters: 25,
+      isMocked: true,
+      gpsIpDistanceKm: 812,
+      impliedTravelSpeedKmh: null,
+      isNewGpsArea: true,
+    };
+    const http = buildHttp({ transactionId: 't1', location: scored });
+    const transactions = new TransactionsModule(http as never);
+
+    const location = { latitude: 5.3599, longitude: -4.0083, capturedAt: '2026-11-19T08:59:40.000Z', isMocked: true };
+    const result = await transactions.report({ ...baseInput, location });
+
+    expect(http.post).toHaveBeenCalledWith('/partner-api/transactions', expect.objectContaining({ location }));
+    expect(result.location).toEqual(scored);
+  });
 });

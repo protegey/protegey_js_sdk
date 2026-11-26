@@ -29,6 +29,7 @@ export class DeviceModule {
         visitorId: computed.visitorId,
         deviceAttributes: attributes,
         phoneNumber: input.phoneNumber,
+        location: input.location,
       },
     );
 
