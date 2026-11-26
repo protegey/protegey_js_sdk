@@ -111,6 +111,7 @@ await protegey.kyb.resendInvitation(invited.id); // -> the submission + a fresh 
 const idCheck = await protegey.kyb.requestKycVerification(invited.id, { fullName: "Kofi Mensah", email: "kofi@example.com" });
 // -> { sessionId, kybClientId, url, expiresAt, emailedTo } — see "KYB identity check" below
 const { data: checks } = await protegey.kyb.listKycVerifications(invited.id); // also on getApplicant(): kycVerifications
+const report = await protegey.kyb.importApplicants(existingClients, { dryRun: true }); // see "KYB import" below
 
 // Sanctions / PEP screening of a single name
 const hit = await protegey.sanctions.screen({ name: "John Doe", type: "person" }); // type is lowercase
@@ -149,6 +150,22 @@ applicant; call it as many times as you need, one session per call.
 - Results arrive on `kyc.status_changed` with `kybClientId` and `kybNameMatch`; read them with
   `kyb.listKycVerifications()`, `getApplicant().kycVerifications` or `kyc.getSession()`.
 - 400 if the applicant hasn't submitted their application yet; 404 for an unknown `clientId`.
+
+## KYB import
+
+`kyb.importApplicants(applicants, { dryRun? })` brings your existing KYB clients (1 to 1000 per
+call) into Protegey. The columns are the same as the portal's CSV template: `legalName`,
+`country` (ISO 3166-1 alpha-2) and `contactName` are required, plus `contactEmail` or
+`contactPhone`; `status` is `APPROVED` (default) or `PENDING_REVIEW`; `externalReference` is your
+own unique id.
+
+- Imported clients are created already submitted and are **never emailed**.
+- Invalid or duplicate applicants are reported in `errors` (`row` = 0-based index, `field`,
+  `code`) and skipped — the call still returns 200. `dryRun: true` validates only.
+- Sanctions/PEP screening runs in the background: follow it with `kyb.getImport(importId)`
+  (`status` SCREENING → COMPLETED, `flaggedClientIds`) and `listApplicants({ importId })`.
+  Protegey never auto-rejects a match — reviewing flagged clients is up to you.
+- Applicants carry `source` (`invitation` | `import`), `externalReference` and `importBatchId`.
 
 ## Errors
 
@@ -230,14 +247,14 @@ await protegey.device.identify({ visitorId: myStoredDeviceId, externalCustomerId
 
 ## What's in v0.8
 
-The full partner API (all 28 endpoints):
+The full partner API (all 30 endpoints):
 
 - `protegey.device.identify()` — device/session intelligence.
 - `protegey.transactions.report()` / `.list()` / `.get()` — transaction monitoring.
 - `protegey.cashDeposits.record()` / `.list()` / `.get()` — cash deposits.
 - `protegey.alerts.list()` / `.get()` / `.update()` / `.flagTransaction()` / `.convertToCase()` — alert triage.
 - `protegey.kyc.startSession()` / `.listSessions()` / `.getSession()` / `.updateSession()` / `.resendSession()` — identity verification.
-- `protegey.kyb.inviteApplicant()` / `.listApplicants()` / `.getApplicant()` / `.resendInvitation()` / `.screenApplicant()` / `.decide()` / `.requestKycVerification()` / `.listKycVerifications()` — business onboarding.
+- `protegey.kyb.inviteApplicant()` / `.listApplicants()` / `.getApplicant()` / `.resendInvitation()` / `.screenApplicant()` / `.decide()` / `.requestKycVerification()` / `.listKycVerifications()` / `.importApplicants()` / `.getImport()` — business onboarding.
 - `protegey.sanctions.screen()` — sanctions/PEP name screening.
 - `protegey.sharedSignals.check()` — cross-partner shared fraud signal network.
 - `protegey.behavioral.report()` — behavioral biometrics (keystroke/touch/navigation/session).

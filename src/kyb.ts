@@ -2,9 +2,13 @@ import { withQuery, type ProtegeyHttpClient } from './client.js';
 import type {
   DecideKybApplicantInput,
   DecideKybApplicantResult,
+  ImportKybApplicantsOptions,
   InviteKybApplicantInput,
   InviteKybApplicantResult,
   KybApplicant,
+  KybImport,
+  KybImportApplicant,
+  KybImportReport,
   KybKycVerification,
   KybScreeningResult,
   ListKybApplicantsQuery,
@@ -35,6 +39,19 @@ export class KybModule {
    * `contactEmail` is set — the returned `applicationUrl` lets you deliver it yourself otherwise. */
   async inviteApplicant(input: InviteKybApplicantInput): Promise<InviteKybApplicantResult> {
     return this.http.post<InviteKybApplicantResult>('/partner-api/kyb/applicants', input);
+  }
+
+  /** Imports your existing KYB clients (1 to 1000) — same columns as the portal CSV template. Each
+   * valid applicant is created already submitted (APPROVED by default, or PENDING_REVIEW) and is
+   * never emailed. Invalid or duplicate applicants are reported in `errors` and skipped, never
+   * failing the call. Screening then runs in the background: follow it with `getImport()`. */
+  async importApplicants(applicants: KybImportApplicant[], options: ImportKybApplicantsOptions = {}): Promise<KybImportReport> {
+    return this.http.post<KybImportReport>('/partner-api/kyb/applicants/import', { applicants, ...options });
+  }
+
+  /** Progress of an import's background sanctions/PEP screening, and which applicants were flagged. */
+  async getImport(importId: string): Promise<KybImport> {
+    return this.http.get<KybImport>(`/partner-api/kyb/imports/${encodeURIComponent(importId)}`);
   }
 
   /** Rotates the invitation link. Only allowed while the application is PENDING or

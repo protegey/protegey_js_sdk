@@ -104,6 +104,43 @@ describe('every partner-api endpoint maps to the right method + path + payload',
     expect(result.applicationUrl).toBe('https://portal/y');
   });
 
+  it('kyb.importApplicants POSTs the applicants with dryRun', async () => {
+    const report = {
+      totalRows: 2,
+      importedCount: 1,
+      rejectedCount: 1,
+      errors: [{ row: 1, field: 'country', code: 'invalid', error: 'country must be ISO 3166-1 alpha-2' }],
+      importId: null,
+    };
+    const { protegey, lastCall } = setup(report);
+    const applicants = [
+      { legalName: 'Acme SARL', country: 'CI', contactName: 'Awa', contactEmail: 'awa@acme.test', externalReference: 'ext-1' },
+      { legalName: 'Beta SA', country: 'XX', contactName: 'Kofi', contactPhone: '+233200000000' },
+    ];
+    const result = await protegey.kyb.importApplicants(applicants, { dryRun: true });
+    expect(lastCall()).toEqual({ url: `${BASE}/partner-api/kyb/applicants/import`, method: 'POST', body: { applicants, dryRun: true } });
+    expect(result.errors[0].code).toBe('invalid');
+
+    await protegey.kyb.importApplicants(applicants);
+    expect(lastCall().body).toEqual({ applicants });
+  });
+
+  it('kyb.importApplicants requires at least one of contactEmail / contactPhone at the type level', () => {
+    const { protegey } = setup({});
+    // @ts-expect-error — neither contactEmail nor contactPhone
+    void protegey.kyb.importApplicants([{ legalName: 'Acme', country: 'CI', contactName: 'Awa' }]).catch(() => undefined);
+  });
+
+  it('kyb.getImport GETs the import; listApplicants accepts importId', async () => {
+    const { protegey, lastCall } = setup({ importId: 'i1', status: 'SCREENING', flaggedClientIds: [] });
+    const result = await protegey.kyb.getImport('i1');
+    expect(lastCall()).toEqual({ url: `${BASE}/partner-api/kyb/imports/i1`, method: 'GET', body: undefined });
+    expect(result.status).toBe('SCREENING');
+
+    await protegey.kyb.listApplicants({ importId: 'i1' });
+    expect(lastCall().url).toBe(`${BASE}/partner-api/kyb/applicants?importId=i1`);
+  });
+
   it('kyb.requestKycVerification POSTs to kyc-sessions (empty body by default)', async () => {
     const { protegey, lastCall } = setup({
       sessionId: 's1',

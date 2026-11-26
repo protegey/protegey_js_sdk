@@ -5,6 +5,12 @@
 - `kyb.listKycVerifications(clientId)` (GET, same path) → `{ data: KybKycVerification[] }`, newest first; `getApplicant()` also carries `kycVerifications`. Each check has `expectedName`, `documentFullName` and `nameMatch` (`MATCH` | `MISMATCH` | `null`).
 - New types: `RequestKybKycVerificationInput`, `RequestKybKycVerificationResult`, `KybKycVerification`, `KybNameMatch`.
 
+**KYB import (new)**
+- `kyb.importApplicants(applicants, { dryRun? })` (POST `/partner-api/kyb/applicants/import`): imports 1–1000 existing clients (same columns as the portal CSV template), created already submitted and never emailed. Returns `KybImportReport` `{ totalRows, importedCount, rejectedCount, errors: [{ row, field, code, error }], importId }` — invalid/duplicate applicants are skipped, never failing the call.
+- `kyb.getImport(importId)` (GET `/partner-api/kyb/imports/{importId}`): background screening progress — `status` (`SCREENING` | `COMPLETED`), `screenedCount`, `flaggedCount`, `flaggedClientIds`. Protegey never rejects a flagged applicant for you.
+- `listApplicants({ importId })` filter; applicants now carry `source` (`invitation` | `import`), `externalReference` and `importBatchId`.
+- New types: `KybImportApplicant`, `ImportKybApplicantsOptions`, `KybImportReport`, `KybImportError`, `KybImportErrorCode`, `KybImport`, `KybApplicantSource`.
+
 **KYC**
 - `kybClientId` (string | null) on `listSessions()` rows, `getSession()` and `updateSession()`; `kybNameMatch` on `getSession()`; `decision.documentFullName`.
 - `kyc.status_changed` webhook: `kybClientId` and `kybNameMatch`.

@@ -846,9 +846,19 @@ export interface KybApplicantRecord {
   activatedAt: string | null;
   rejectedAt: string | null;
   rejectionReason: string | null;
+  /** `invitation` — invited to fill your questionnaire; `import` — brought in from your existing
+   * KYB base (never emailed). Lowercase. */
+  source: KybApplicantSource;
+  /** Your own id for this client, set by an import. */
+  externalReference: string | null;
+  /** The import that created this applicant — see `kyb.getImport()`. */
+  importBatchId: string | null;
   createdAt: string;
   updatedAt: string;
 }
+
+/** Lowercase on the wire. */
+export type KybApplicantSource = 'invitation' | 'import';
 
 /** `kyb.listApplicants()` rows and `kyb.getApplicant()`. */
 export interface KybApplicant extends KybApplicantRecord {
@@ -916,6 +926,95 @@ export interface ListKybApplicantsQuery extends PaginationQuery {
   search?: string;
   status?: KybApplicantStatus;
   stage?: KybApplicantStage;
+  /** Only the applicants created by this import (`importId` from `kyb.importApplicants()`). */
+  importId?: string;
+}
+
+interface KybImportApplicantBase {
+  legalName: string;
+  /** ISO 3166-1 alpha-2. */
+  country: string;
+  contactName: string;
+  registrationNumber?: string;
+  tradingName?: string;
+  legalStatus?: string;
+  /** YYYY-MM-DD. */
+  incorporationDate?: string;
+  address?: string;
+  website?: string;
+  owners?: Array<{ name: string; ownershipPercent?: number }>;
+  directors?: Array<{ name: string; role?: string }>;
+  /** Defaults to APPROVED. */
+  status?: 'APPROVED' | 'PENDING_REVIEW';
+  /** Your own id for this client — must be unique. */
+  externalReference?: string;
+}
+
+/** One existing client for `kyb.importApplicants()` — same columns as the portal CSV template. At
+ * least one of `contactEmail` / `contactPhone` is required. */
+export type KybImportApplicant =
+  | (KybImportApplicantBase & { contactEmail: string; contactPhone?: string })
+  | (KybImportApplicantBase & { contactEmail?: string; contactPhone: string });
+
+export interface ImportKybApplicantsOptions {
+  /** Validate only — same report, nothing created. */
+  dryRun?: boolean;
+}
+
+/** `contact_required` = neither contactEmail nor contactPhone; `duplicate_existing` / `duplicate_in_file`
+ * = same contactEmail, registrationNumber or externalReference as an existing client / another row. */
+export type KybImportErrorCode =
+  | 'required'
+  | 'invalid'
+  | 'contact_required'
+  | 'unknown_field'
+  | 'column_count'
+  | 'duplicate_in_file'
+  | 'duplicate_existing';
+
+export interface KybImportError {
+  /** Index of the applicant in your `applicants` array (0-based). */
+  row: number;
+  /** Null for a whole-row problem. */
+  field: string | null;
+  code: KybImportErrorCode;
+  error: string;
+}
+
+/** Returned by `kyb.importApplicants()` (HTTP 200 even when some applicants were skipped). */
+export interface KybImportReport {
+  totalRows: number;
+  /** Created (or that would be, on a dry run). */
+  importedCount: number;
+  /** Skipped: invalid or duplicate — they never fail the others. */
+  rejectedCount: number;
+  /** Every problem of every skipped applicant (several per applicant possible). */
+  errors: KybImportError[];
+  /** Pass it to `kyb.getImport()` to follow the background screening. Null on a dry run or when
+   * nothing was created. */
+  importId: string | null;
+}
+
+/** `kyb.getImport()`. */
+export interface KybImport {
+  importId: string;
+  /** SCREENING while the background sanctions/PEP screening runs, then COMPLETED. */
+  status: 'SCREENING' | 'COMPLETED';
+  /** `api` or `portal` (CSV file). */
+  source: string;
+  totalRows: number;
+  importedCount: number;
+  rejectedCount: number;
+  /** Created applicants screened so far. */
+  screenedCount: number;
+  /** Applicants with a sanctions/PEP match to review (business, owner or director). Protegey never
+   * rejects them for you. */
+  flaggedCount: number;
+  /** Their ids (up to 500) — `kyb.getApplicant()` for the match detail. */
+  flaggedClientIds: string[];
+  createdAt: string;
+  /** When the screening finished. */
+  completedAt: string | null;
 }
 
 interface InviteKybApplicantBase {
