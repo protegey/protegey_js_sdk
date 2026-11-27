@@ -81,6 +81,8 @@ const { sessionId, url: verificationUrl, expiresAt } = await protegey.kyc.startS
 // expiresAt: when the link stops working — your capture-link lifetime in the portal's KYC settings
 // (30 min, 1 h, 24 h, 3 days or 7 days), 24 h by default.
 const current = await protegey.kyc.getSession(sessionId); // status, outcome, recommendation, decision, photos
+// current.groupPresence: partner groups only — the same person's KYC at sister entities of your group
+// ([{ entity, status, createdAt, matchedOn: ["FACE" | "GOVERNMENT_ID" | "PHONE" | "EMAIL"] }]) or null.
 // current.status is the final decision; current.recommendation is Protegey's own verdict (APPROVE | REVIEW | REJECT | null),
 // unchanged by a manual override.
 // current.images.{documentFront, documentBack, selfie, documentFaceCrop}: { url, expiresAt } | null — pre-signed links
@@ -105,6 +107,8 @@ const invited = await protegey.kyb.inviteApplicant({ contactName: "Kofi Mensah",
 // Protegey only emails the link when contactEmail is set — send invited.applicationUrl yourself otherwise (SMS, WhatsApp, ...)
 const applicant = await protegey.kyb.getApplicant(invited.id); // includes `submission` once they've responded
 const screening = await protegey.kyb.screenApplicant(invited.id); // sanctions/PEP: business + each owner
+// applicant.submission.screeningResult.networkFlags[].groupEntities: sister entities of your partner group that
+// reported that identifier (present only then).
 await protegey.kyb.decide(invited.id, { decision: "REQUEST_MORE_INFO", note: "Please upload your licence" });
 // -> { ..., status: "MORE_INFO_REQUIRED", applicationUrl } (applicationUrl only for REQUEST_MORE_INFO)
 await protegey.kyb.resendInvitation(invited.id); // -> the submission + a fresh applicationUrl
@@ -119,7 +123,10 @@ const hit = await protegey.sanctions.screen({ name: "John Doe", type: "person" }
 
 // Shared fraud signal network (must be enabled on your account for 7 days first)
 const signal = await protegey.sharedSignals.check({ phoneNumber: "+22890000001", externalCustomerId: "cust-9981" });
-// { flagged, category, reportedDaysAgo, flagConfidence, matchCount, matches: [{ category, reportedDaysAgo }] }
+// { flagged, category, reportedDaysAgo, flagConfidence, matchCount, groupMatchCount,
+//   matches: [{ category, reportedDaysAgo, groupEntity }] }
+// Partner groups: groupEntity names the sister entity of your group that made the report (null for the
+// public network, which stays anonymous); groupMatchCount counts those reports (0 outside a group).
 
 // Behavioral biometrics — aggregated keystroke/touch/navigation metadata only, never raw content
 const behavioral = await protegey.behavioral.report({
@@ -132,6 +139,32 @@ const behavioral = await protegey.behavioral.report({
 // behavioral.status === "LEARNING" for the first few sessions of any given customer — expected, not an error.
 // Once scored: behavioral.stepUpRecommended tells you whether to challenge this user yourself (OTP, biometric, ...).
 ```
+
+## Device location (browser)
+
+In production your backend reports transactions server-to-server. The app's only location job is to
+keep Protegey up to date with the customer's last device position: a transaction of the same
+customer within ~15 minutes reuses it (GPS/IP distance, impossible travel, new area, mock location).
+
+```ts
+// e.g. on login / app open — reads navigator.geolocation and sends it with the device identify call
+const sent = await protegey.location.update({ externalCustomerId: "cust-9981" });
+// sent: the GpsLocationInput that was sent, or null (no permission, no fix, not a browser)
+
+// Only read it, without sending anything (e.g. to pass it yourself to device.identify())
+const position = await protegey.location.current({ timeoutMs: 3000, highAccuracy: false });
+```
+
+- **No prompt unless you ask.** By default the position is only read when the browser permission is
+  already `granted` (checked with the Permissions API first), so collection stays silent. Pass
+  `requestPermission: true` to let the browser show its prompt when the user hasn't decided yet —
+  ideally after your own explanation. A denied permission is never re-asked; a refusal simply means
+  no position.
+- `timeoutMs` (default 1500) bounds the wait for a fresh fix, then the browser's cached position is
+  used if it has one. `highAccuracy` defaults to `true` (GPS); `false` saves battery.
+- **Never throws.** No position, or a failed identify call, resolves to `null` — nothing else.
+- **Node.js / servers:** a no-op that resolves to `null` (there is no `navigator.geolocation`).
+  React Native: use `@protegey/react-native-sdk`, which has the same `location.update()`.
 
 ## KYB identity check
 
@@ -250,6 +283,7 @@ await protegey.device.identify({ visitorId: myStoredDeviceId, externalCustomerId
 The full partner API (all 30 endpoints):
 
 - `protegey.device.identify()` — device/session intelligence.
+- `protegey.location.update()` / `.current()` — browser GPS position, sent with the device identify call.
 - `protegey.transactions.report()` / `.list()` / `.get()` — transaction monitoring.
 - `protegey.cashDeposits.record()` / `.list()` / `.get()` — cash deposits.
 - `protegey.alerts.list()` / `.get()` / `.update()` / `.flagTransaction()` / `.convertToCase()` — alert triage.

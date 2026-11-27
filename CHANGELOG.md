@@ -1,3 +1,17 @@
+## 0.11.0
+
+**Device location (browser)**
+- `protegey.location.update({ externalCustomerId, requestPermission?, timeoutMs?, highAccuracy? })`: reads `navigator.geolocation` and sends the position with the device identify call (POST `/partner-api/device-events`, `location` field), so a server-to-server transaction of the same customer within ~15 minutes reuses it. Resolves to the `GpsLocationInput` sent, or `null`; never throws.
+- `protegey.location.current(options?)`: the same read, without sending anything.
+- No permission prompt by default: the Permissions API state is checked first and the position is read only when already `granted`. `requestPermission: true` lets the browser prompt when undecided; a denied permission is never re-asked. `timeoutMs` defaults to 1500 (then the browser's cached position, if any); `highAccuracy` defaults to `true`.
+- A no-op resolving to `null` outside a browser (Node.js).
+- New exports: `LocationModule`, `LocationReadOptions`, `UpdateLocationInput`.
+
+**Partner groups (types)**
+- `sharedSignals.check()`: `groupMatchCount` (number) and, per match, `groupEntity` (string | null — the sister entity that reported it; null for the anonymous public network).
+- `kyc.getSession()`: `groupPresence` (`KycGroupPresence[] | null` — `{ entity, status, createdAt, matchedOn }`). New types `KycGroupPresence`, `KycGroupMatchedOn`.
+- KYB `screeningResult.networkFlags[]`: optional `groupEntities` (string[]).
+
 ## 0.10.0
 
 **KYB identity checks (new)**

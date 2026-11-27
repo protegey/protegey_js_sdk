@@ -87,13 +87,13 @@ export interface IdentifyInput {
    * your own ids collision-proof (a UUID is safest). A duplicate is not an error: the original
    * event is kept, but the response is still freshly scored. */
   eventId?: string;
-  /** GPS position of the device, if your app already has it — the SDK never reads it itself. A
-   * transaction of the same customer within ~15 min reuses it. */
+  /** GPS position of the device — from `protegey.location.current()` (browser) or your own
+   * location code. A transaction of the same customer within ~15 min reuses it. */
   location?: GpsLocationInput;
 }
 
-/** A GPS fix your app already obtained from the OS (the SDK never reads the device location
- * itself). Feeds the GPS rule fields: mock location, GPS/IP distance, impossible travel, new area. */
+/** A GPS fix of the device — read by `protegey.location` (browser, only with the user's
+ * permission) or by your own location code. Feeds the GPS rule fields: mock location, GPS/IP distance, impossible travel, new area. */
 export interface GpsLocationInput {
   /** Degrees, -90 to 90. */
   latitude: number;
@@ -614,6 +614,20 @@ export interface KycDecision {
   manualReview?: KycManualReview;
 }
 
+/** What matched a KYC at a sister entity of your partner group. */
+export type KycGroupMatchedOn = 'FACE' | 'GOVERNMENT_ID' | 'PHONE' | 'EMAIL';
+
+/** The same person's KYC at another entity of your partner group. */
+export interface KycGroupPresence {
+  /** The sister entity's name. */
+  entity: string;
+  /** That KYC's status there. */
+  status: KycStatus;
+  /** ISO-8601 — when that KYC was started. */
+  createdAt: string;
+  matchedOn: KycGroupMatchedOn[];
+}
+
 /** Response shape of GET /partner-api/kyc/sessions/:sessionId. Richer than the
  * `kyc.status_changed` webhook payload — use it to poll a session's current status. */
 export interface KycSessionStatus {
@@ -630,6 +644,10 @@ export interface KycSessionStatus {
   kybClientId: string | null;
   /** KYB-linked session only — see KybNameMatch. Null for a plain session or before a result. */
   kybNameMatch: KybNameMatch;
+  /** Partner groups only: the same person already has a KYC at other entities of your group.
+   * Information for your reviewer — being a client of two sister entities is normal. Null when
+   * none, or when you are in no group. */
+  groupPresence: KycGroupPresence[] | null;
   fullName: string | null;
   documentType: string | null;
   country: string | null;
@@ -780,6 +798,9 @@ export interface KybNetworkFlag {
   flagged: boolean;
   matchCount: number;
   flagConfidence: number | null;
+  /** Entities of your own partner group that reported it (the public network stays anonymous).
+   * Present only when a sister entity reported it. */
+  groupEntities?: string[];
 }
 
 /** Returned by `kyb.screenApplicant()`, and stored as `submission.screeningResult`. */
@@ -1123,6 +1144,9 @@ export interface CheckSharedSignalInput {
 export interface SharedSignalMatch {
   category: SharedSignalCategory;
   reportedDaysAgo: number;
+  /** Name of the entity of your own partner group that made this report; null for the public
+   * network, which stays anonymous. */
+  groupEntity: string | null;
 }
 
 export interface CheckSharedSignalResult {
@@ -1134,7 +1158,11 @@ export interface CheckSharedSignalResult {
   /** 0–100; null when not flagged. */
   flagConfidence: number | null;
   matchCount: number;
-  /** Newest first; retracted reports excluded. The reporting partner is never disclosed. */
+  /** Of `matchCount`, the reports made by an entity of your own partner group (0 when you are in
+   * no group). */
+  groupMatchCount: number;
+  /** Newest first; retracted reports excluded. Outside your partner group the reporting partner is
+   * never disclosed. */
   matches: SharedSignalMatch[];
 }
 
