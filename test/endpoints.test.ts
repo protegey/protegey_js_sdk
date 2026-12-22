@@ -246,4 +246,26 @@ describe('every partner-api endpoint maps to the right method + path + payload',
       message: 'Account suspended',
     });
   });
+  it('dataErasure maps to the erasure endpoints, dryRun as a query flag', async () => {
+    const { protegey, lastCall } = setup({ erasureId: null, subjectType: 'CUSTOMER', dryRun: true, items: [] });
+    await protegey.dataErasure.eraseCustomer('cust 1', { dryRun: true });
+    expect(lastCall()).toEqual({ url: `${BASE}/partner-api/customers/cust%201/erasure?dryRun=true`, method: 'POST', body: undefined });
+
+    await protegey.dataErasure.eraseKybApplicant('c1');
+    expect(lastCall()).toEqual({ url: `${BASE}/partner-api/kyb/applicants/c1/erasure`, method: 'POST', body: undefined });
+
+    await protegey.dataErasure.getReceipt('e1');
+    expect(lastCall()).toEqual({ url: `${BASE}/partner-api/erasures/e1`, method: 'GET', body: undefined });
+  });
+
+  it('transactions.report forwards the optional risk context as sent', async () => {
+    const { protegey, lastCall } = setup({ transactionId: 't1' });
+    const context = {
+      paymentInstrument: { type: 'card', id: 'fp_1', holderMatchesCustomer: false, country: 'GH' },
+      accountActivity: { failedLoginsLast24h: 3, selfExcluded: false },
+      bet: { sport: 'football', odds: 2.5, status: 'placed', eventStartAt: '2026-12-22T18:00:00Z' },
+    };
+    await protegey.transactions.report({ externalTransactionId: 'tx', externalCustomerId: 'c', direction: 'DEBIT', amount: 10, transactionType: 'bet', ...context });
+    expect(lastCall().body).toMatchObject(context);
+  });
 });

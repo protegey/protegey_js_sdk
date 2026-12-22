@@ -201,6 +201,58 @@ export interface ReportTransactionInput {
   /** GPS position of the customer's device, if your app has it. Omit to reuse the one sent with
    * this customer's last device event (~15 min). */
   location?: GpsLocationInput;
+  // ── Optional risk context — every field optional; a rule on a field you never send never fires ──
+  /** The card / wallet / bank account / voucher the money moved with. */
+  paymentInstrument?: PaymentInstrumentInput;
+  /** What happened on the customer's account around this transaction, as your systems saw it. */
+  accountActivity?: AccountActivityInput;
+  /** Betting only: the bet this transaction is (or pays out). */
+  bet?: BetDetailsInput;
+}
+
+/** The instrument the money moved with. Every field optional. */
+export interface PaymentInstrumentInput {
+  /** card, mobile_money, bank_transfer, e_wallet, voucher, crypto… — free text, max 32. */
+  type?: string;
+  /** A stable identifier of the instrument on YOUR side (card fingerprint/token, wallet or account
+   * number), max 128. Hashed on receipt, never stored as sent — it only lets Protegey recognise
+   * the same instrument again (new instrument for this customer, one instrument shared by several). */
+  id?: string;
+  /** false when the name on the instrument is not your customer's (third-party card, someone
+   * else's wallet). Omit when you don't know. */
+  holderMatchesCustomer?: boolean;
+  /** Country that issued the instrument (card BIN country, wallet operator country) — ISO 3166-1 alpha-2. */
+  country?: string;
+}
+
+/** Account events around the transaction. Every field optional. */
+export interface AccountActivityInput {
+  /** ISO 8601. */
+  lastAddressChangeAt?: string;
+  /** Last change of where the customer withdraws to (payout account, beneficiary wallet). ISO 8601. */
+  lastPayoutDetailsChangeAt?: string;
+  /** 0–100000. */
+  failedLoginsLast24h?: number;
+  /** 0–100000. */
+  failedPaymentsLast24h?: number;
+  /** Requests to raise a deposit/spending limit over the last 30 days, 0–100000. */
+  limitIncreaseRequestsLast30d?: number;
+  /** The customer is self-excluded or in a cooling-off period (responsible gaming). */
+  selfExcluded?: boolean;
+}
+
+/** Betting only. Every field optional. */
+export interface BetDetailsInput {
+  /** football, basketball, tennis, virtual, casino… — free text, max 32. */
+  sport?: string;
+  /** match_result, over_under, correct_score, handicap, live… — free text, max 32. */
+  marketType?: string;
+  /** Decimal odds, 1–100000 (2.50 = stake × 2.5 if won). */
+  odds?: number;
+  /** placed, won, lost, void, cashed_out, refunded — free text, max 32. */
+  status?: string;
+  /** When the event starts (ISO 8601) — a bet placed after it is an in-play bet. */
+  eventStartAt?: string;
 }
 
 export interface ReportTransactionResult {
@@ -1312,4 +1364,46 @@ export interface ProtegeyOptions {
    * ProtegeyHttpClient's doc comment for why. Confirm the current value with Protegey before
    * shipping to production; it can change independently of this package's version. */
   baseUrl: string;
+}
+
+// ─── Data erasure ────────────────────────────────────────────────────────────────────────────────
+
+export interface EraseOptions {
+  /** true: report what would be erased, change nothing (`erasureId` is then null). */
+  dryRun?: boolean;
+}
+
+export type ErasureSubjectType = 'CUSTOMER' | 'KYB_APPLICANT';
+
+export type ErasureCategory =
+  | 'KYC_VERIFICATIONS' | 'BIOMETRIC_CAPTURES' | 'IDENTITY_LINKS' | 'DEVICE_SIGNALS' | 'TRANSACTIONS'
+  | 'CUSTOMER_PROFILE' | 'RISK_PROFILE' | 'BEHAVIORAL_PROFILE' | 'SCREENING_MATCHES' | 'PEP_DESIGNATIONS'
+  | 'ALERT_DETAILS' | 'WEBHOOK_LOGS' | 'KYB_APPLICATION' | 'KYB_DOCUMENTS' | 'LIVENESS_CHECKS' | 'ALERTS'
+  | 'CASES' | 'SAR_REPORTS' | 'CTR_REPORTS' | 'EDD_REVIEWS' | 'SHARED_SIGNAL_REPORTS' | 'KYB_DECISION';
+
+/** DELETED: rows removed. ANONYMIZED: personal fields emptied, record kept. RETAINED: kept as is (see retentionReason). */
+export type ErasureAction = 'DELETED' | 'ANONYMIZED' | 'RETAINED';
+
+/** Why a record is kept — an obligation you are under yourself. */
+export type ErasureRetentionReason = 'REGULATORY_RECORD' | 'BILLING_RECORD' | 'FRAUD_NETWORK_REPORT';
+
+export interface ErasureItem {
+  category: ErasureCategory;
+  action: ErasureAction;
+  /** Rows affected (or, on a dry run, that would be). */
+  count: number;
+  retentionReason: ErasureRetentionReason | null;
+}
+
+/** The erasure receipt. */
+export interface DataErasure {
+  /** Null on a dry run: nothing was stored. */
+  erasureId: string | null;
+  subjectType: ErasureSubjectType;
+  /** Your externalCustomerId, or the KYB applicant id. */
+  subjectReference: string;
+  livemode: boolean;
+  dryRun: boolean;
+  items: ErasureItem[];
+  createdAt: string;
 }

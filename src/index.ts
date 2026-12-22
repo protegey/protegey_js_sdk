@@ -10,6 +10,7 @@ import { BehavioralModule } from './behavioral.js';
 import { SanctionsModule } from './sanctions.js';
 import { SharedSignalsModule } from './shared-signals.js';
 import { LocationModule } from './location.js';
+import { DataErasureModule } from './data-erasure.js';
 import type { ProtegeyOptions } from './types.js';
 
 /**
@@ -44,6 +45,8 @@ export class Protegey {
   readonly sharedSignals: SharedSignalsModule;
   /** Browser GPS position, sent with the device identify call — a no-op (null) outside a browser. */
   readonly location: LocationModule;
+  /** Erase a customer's or a KYB applicant's personal data, with a receipt. */
+  readonly dataErasure: DataErasureModule;
 
   constructor(options: ProtegeyOptions) {
     const http = new ProtegeyHttpClient(options.apiKey, options.baseUrl);
@@ -58,11 +61,13 @@ export class Protegey {
     this.sanctions = new SanctionsModule(http);
     this.sharedSignals = new SharedSignalsModule(http);
     this.location = new LocationModule(this.device);
+    this.dataErasure = new DataErasureModule(http);
   }
 }
 
 export { ProtegeyApiError } from './client.js';
 export { LocationModule } from './location.js';
+export { DataErasureModule } from './data-erasure.js';
 export type { LocationReadOptions, UpdateLocationInput } from './location.js';
 export { LivenessModule, NO_3D_ENROLLMENT } from './liveness.js';
 export type { LivenessMode, LivenessStatus, LivenessSession, StartLivenessSessionResult, ListLivenessSessionsQuery } from './liveness.js';

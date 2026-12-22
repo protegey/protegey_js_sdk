@@ -1,3 +1,16 @@
+## 0.12.0
+
+**Data erasure (new)**
+- `dataErasure.eraseCustomer(customerId, { dryRun? })` (POST `/partner-api/customers/{customerId}/erasure`) and `dataErasure.eraseKybApplicant(clientId, { dryRun? })` (POST `/partner-api/kyb/applicants/{clientId}/erasure`): erase a person's data and return the receipt. `dryRun: true` reports what would happen and changes nothing (`erasureId` is then `null`).
+- `dataErasure.getReceipt(erasureId)` (GET `/partner-api/erasures/{erasureId}`).
+- Receipt `DataErasure` `{ erasureId, subjectType, subjectReference, livemode, dryRun, items: [{ category, action, count, retentionReason }], createdAt }`. New types `EraseOptions`, `ErasureSubjectType`, `ErasureCategory`, `ErasureAction`, `ErasureRetentionReason`, `ErasureItem`.
+
+**Transactions: optional risk context**
+- `transactions.report()` accepts `paymentInstrument` (`type`, `id`, `holderMatchesCustomer`, `country`), `accountActivity` (`lastAddressChangeAt`, `lastPayoutDetailsChangeAt`, `failedLoginsLast24h`, `failedPaymentsLast24h`, `limitIncreaseRequestsLast30d`, `selfExcluded`) and `bet` (`sport`, `marketType`, `odds`, `status`, `eventStartAt`). All optional. New types `PaymentInstrumentInput`, `AccountActivityInput`, `BetDetailsInput`.
+
+**KYB sandbox**
+- KYB applicants are now split by mode (a sandbox key sees only sandbox applicants), and `contactName` prefixes `sandbox_kyb_submit` / `_review` / `_pep` / `_sanctions` create a simulated application. Documented in the README; no code change.
+
 ## 0.11.0
 
 **Device location (browser)**

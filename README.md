@@ -200,6 +200,36 @@ own unique id.
   Protegey never auto-rejects a match — reviewing flagged clients is up to you.
 - Applicants carry `source` (`invitation` | `import`), `externalReference` and `importBatchId`.
 
+## Transaction risk context (optional)
+
+`transactions.report()` accepts three optional objects. Send what you know, omit the rest: a rule on a
+field you never send simply never fires.
+
+```ts
+await protegey.transactions.report({
+  externalTransactionId: 'tx-9', externalCustomerId: 'cust-1', direction: 'DEBIT', amount: 50000, transactionType: 'withdrawal',
+  paymentInstrument: { type: 'card', id: cardFingerprint, holderMatchesCustomer: false, country: 'GH' },
+  accountActivity: { lastPayoutDetailsChangeAt: '2026-12-21T09:00:00Z', failedLoginsLast24h: 4 },
+  bet: { sport: 'football', marketType: 'match_result', odds: 2.5, status: 'placed', eventStartAt: '2026-12-22T18:00:00Z' }, // betting only
+});
+```
+
+`paymentInstrument.id` is hashed on receipt and never stored as sent.
+
+## Data erasure
+
+Erase a customer's (or a KYB applicant's) personal data, for example on that person's request. The API key
+decides sandbox vs live data. Records you must keep by law are anonymized or retained, never silently
+dropped: the receipt lists each category with its `action` (`DELETED`, `ANONYMIZED`, `RETAINED`) and,
+when retained, a `retentionReason`. Run it with `dryRun` first to see what would happen.
+
+```ts
+const preview = await protegey.dataErasure.eraseCustomer('cust-1', { dryRun: true }); // changes nothing
+const receipt = await protegey.dataErasure.eraseCustomer('cust-1');
+await protegey.dataErasure.eraseKybApplicant(clientId);
+await protegey.dataErasure.getReceipt(receipt.erasureId!);
+```
+
 ## Errors
 
 Every non-2xx response throws `ProtegeyApiError` with `status`, `message` (validation messages
@@ -211,8 +241,13 @@ face on record — export `NO_3D_ENROLLMENT` to compare against). A duplicate `e
 ## Sandbox vs live
 
 There's no flag to set: the API key you pass decides. Your sandbox key sees only sandbox KYC
-sessions, transactions, cash deposits and alerts, and is limited to 100 transactions (cash
-deposits included) and 10 KYC sessions per day (UTC). KYB, sanctions screening and alert updates are not split by mode.
+sessions, transactions, cash deposits, alerts and KYB applicants, and is limited to 100 transactions (cash
+deposits included) and 10 KYC sessions per day (UTC).
+
+KYB test mode: with a sandbox key, an applicant whose `contactName` starts with `sandbox_kyb_submit`,
+`sandbox_kyb_review`, `sandbox_kyb_pep` or `sandbox_kyb_sanctions` gets a simulated, already-submitted
+application (business `SANDBOX TEST COMPANY`) whose owner screening comes out clear, to review, PEP or
+sanctioned respectively. No email is sent.
 
 ## Webhooks
 
@@ -280,7 +315,7 @@ await protegey.device.identify({ visitorId: myStoredDeviceId, externalCustomerId
 
 ## What's in v0.8
 
-The full partner API (all 30 endpoints):
+The full partner API (all 33 endpoints):
 
 - `protegey.device.identify()` — device/session intelligence.
 - `protegey.location.update()` / `.current()` — browser GPS position, sent with the device identify call.
@@ -292,6 +327,7 @@ The full partner API (all 30 endpoints):
 - `protegey.sanctions.screen()` — sanctions/PEP name screening.
 - `protegey.sharedSignals.check()` — cross-partner shared fraud signal network.
 - `protegey.behavioral.report()` — behavioral biometrics (keystroke/touch/navigation/session).
+- `protegey.dataErasure.eraseCustomer()` / `.eraseKybApplicant()` / `.getReceipt()` — personal data erasure.
 - `verifyWebhookSignature()` / `constructWebhookEvent()` — webhook verification + typed events.
 
 ## Security note
